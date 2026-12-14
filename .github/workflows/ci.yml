@@ -1,8 +1,7 @@
 # The pipeline for Assignment 10. GitHub runs this file by itself.
 #
-# This starter has ONE stage: the smoke tests, on every push. Read it line by
-# line in Practice 12, make it green, then add the other stages yourself
-# (README.txt, "WHAT YOU BUILD").
+# Stages: smoke (every push), regression (pull request / main / night),
+# timing (night / button). Every stage after smoke waits for smoke (needs).
 #
 # THE RULE: every test runs against the app inside the runner: the pages in
 # app/, and (Lab 7) a server on 127.0.0.1. Never a site you do not own.
@@ -13,6 +12,9 @@ on:
   push:                    # every push, to any branch
   pull_request:            # every pull request into main
     branches: [main]
+  schedule:                # every night, on main only
+    - cron: '17 2 * * *'   # 02:17
+      timezone: 'Asia/Tashkent'
   workflow_dispatch:       # a "Run workflow" button on the Actions page
 
 permissions:
@@ -59,4 +61,111 @@ jobs:
           path: |
             regression-tests/logs/
             regression-tests/screenshots/
+          retention-days: 14
+
+  regression:
+    name: Full regression suite
+    needs: smoke           # wait for smoke; skipped when smoke is red
+    # not a push to a feature branch: pull requests, main, the night, the button
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7
+
+      - name: Install Java 17, and keep Maven's downloads between runs
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Read which version of the app this branch ships (release.txt)
+        run: |
+          RELEASE=$(tr -cd 'A-Za-z0-9._-' < release.txt)
+          if [ ! -f "app/$RELEASE/todo.html" ]; then
+            echo "::error::release.txt says '$RELEASE', but there is no app/$RELEASE/todo.html"
+            exit 1
+          fi
+          echo "RELEASE=$RELEASE" >> "$GITHUB_ENV"
+
+      # v1 first: it also makes the screenshot baseline on THIS runner.
+      # A red v1 run means the test or the runner is the problem, not the release.
+      - name: Baseline run on v1 (it also makes the screenshot baseline on this runner)
+        working-directory: regression-tests
+        run: mvn -B -ntp test -Dapp=v1 -Dheadless=true -DexcludedGroups=perf,server,quarantine -Dsurefire.rerunFailingTestsCount=2
+
+      - name: The release under test
+        if: env.RELEASE != 'v1'
+        working-directory: regression-tests
+        run: mvn -B -ntp test -Dapp="$RELEASE" -Dheadless=true -DexcludedGroups=perf,server,quarantine -Dsurefire.rerunFailingTestsCount=2
+
+      - name: Put the results on the run page
+        if: always()
+        run: python3 ci/test-summary.py regression-tests/logs
+
+      - name: Keep the logs, screenshots and picture differences for 14 days
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: regression-logs
+          path: |
+            regression-tests/logs/
+            regression-tests/screenshots/
+            regression-tests/visual/
+          retention-days: 14
+
+  timing:
+    name: Timing tests, five runs per version
+    needs: smoke
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7
+
+      - name: Install Java 17, and keep Maven's downloads between runs
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Read which version of the app this branch ships (release.txt)
+        run: |
+          RELEASE=$(tr -cd 'A-Za-z0-9._-' < release.txt)
+          if [ ! -f "app/$RELEASE/todo.html" ]; then
+            echo "::error::release.txt says '$RELEASE', but there is no app/$RELEASE/todo.html"
+            exit 1
+          fi
+          echo "RELEASE=$RELEASE" >> "$GITHUB_ENV"
+
+      # One runner for both versions: versions are compared, not computers.
+      # A red run does not stop the loop; the step is red if any run was.
+      - name: Five runs of v1, then five of the release, on one runner
+        working-directory: regression-tests
+        run: |
+          failed=0
+          for run in 1 2 3 4 5; do
+            mvn -B -ntp test -Dapp=v1 -Dheadless=true -Dgroups=perf -Drun="$run" || failed=1
+          done
+          if [ "$RELEASE" != "v1" ]; then
+            for run in 1 2 3 4 5; do
+              mvn -B -ntp test -Dapp="$RELEASE" -Dheadless=true -Dgroups=perf -Drun="$run" || failed=1
+            done
+          fi
+          exit "$failed"
+
+      - name: Put the results on the run page
+        if: always()
+        run: python3 ci/test-summary.py regression-tests/logs
+
+      - name: Keep the logs (perf.csv) for 14 days
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: timing-logs
+          path: regression-tests/logs/
           retention-days: 14
