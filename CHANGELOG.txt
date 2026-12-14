@@ -1,0 +1,56 @@
+TODO APP - VERSION 2.0 - WHAT HAS CHANGED SINCE VERSION 1.0
+===========================================================
+Written by the development team, for the testers.
+Version 2.0 updates both parts of the app: the page and the server.
+
+
+THE PAGE  (app/v2/todo.html)
+
+1. Created date
+   Every todo now remembers when it was created. Point at the small calendar
+   icon next to a todo to see the date and time.
+   To store the date, the saving code was rewritten and the saved data has a
+   new format. Todos saved by version 1 are converted automatically the first
+   time version 2 opens, so users keep their lists.
+
+2. One cleaning rule for adding and editing
+   Adding and editing now use the same function to clean a title. Spaces at
+   both ends are removed, as before, and a run of spaces inside a title
+   becomes one space: "Call   Ana" is saved as "Call Ana".
+
+3. Counter wording
+   When nothing is left to do, the counter now says "All done!" instead of
+   "0 items left". All other counter texts are unchanged.
+
+4. New look for the footer
+   The footer now has a grey background, so it stands apart from the list.
+   The filter links and "Clear completed" are shown in white on the grey.
+
+5. Faster drawing
+   The list is now drawn in one step, with one listener for all todos
+   instead of one listener per todo. The filters were moved into the new
+   drawing code.
+
+
+Not changed on the page: everything else. REQ-01 to REQ-10 and NFR-01 to
+NFR-05 from Assignment 1 still apply to version 2, except where items 2 and 3
+above say otherwise.
+
+
+THE SERVER  (server/todo-server-v2.jar, the server from the performance
+             assignment)
+
+6. Newest first
+   The server now stores when each todo was created, and List returns your
+   todos newest first, so a new todo is at the top. Every todo in the
+   answers to List, Search and Add has a new field, "created". The server's
+   own page shows the date next to each todo.
+
+7. Faster search
+   Search now uses an index on the user, as the performance reports asked.
+   It no longer reads the whole table, so it stays quick however many rows
+   there are.
+
+Not changed on the server: the requests, the answers (apart from the new
+"created" field), the port, the test users, the database settings, and the
+performance requirements P1 to P5.

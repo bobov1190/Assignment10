@@ -1,0 +1,19 @@
+# Made by Maven and by the tests. The pipeline makes its own.
+regression-tests/target/
+regression-tests/logs/
+regression-tests/screenshots/
+regression-tests/visual/
+
+# Made on YOUR laptop. The runner draws fonts differently and makes its own.
+regression-tests/baseline/
+
+# JMeter results, dashboards and server logs from your laptop
+server/*.jtl
+server/*.log
+server/dashboards/
+server/v1_*/
+server/v2_*/
+
+# IntelliJ
+.idea/
+*.iml

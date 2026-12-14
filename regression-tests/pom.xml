@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
+                             http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>uz.ttpu.sqa</groupId>
+  <artifactId>regression-tests</artifactId>
+  <version>1.0</version>
+
+  <properties>
+    <maven.compiler.release>17</maven.compiler.release>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+
+    <!-- Which version of the app the tests open: v1 or v2.
+         Change it on the command line:  mvn test -Dapp=v2 -->
+    <app>v1</app>
+    <!-- A number for the run, so a second run does not overwrite the first:
+         mvn test -Dapp=v2 -Drun=2   writes its log to  logs/v2-run2 -->
+    <run>1</run>
+    <!-- true = no browser window:  mvn test -Dheadless=true -->
+    <headless>false</headless>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>org.seleniumhq.selenium</groupId>
+      <artifactId>selenium-java</artifactId>
+      <version>4.47.0</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <version>6.1.3</version>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <version>3.5.2</version>
+        <configuration>
+          <!-- The execution log of every run, kept outside target/ so mvn clean does not delete it -->
+          <reportsDirectory>${project.basedir}/logs/${app}-run${run}</reportsDirectory>
+          <systemPropertyVariables>
+            <app>${app}</app>
+            <headless>${headless}</headless>
+          </systemPropertyVariables>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>

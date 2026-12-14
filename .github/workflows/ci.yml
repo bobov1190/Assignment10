@@ -1,0 +1,62 @@
+# The pipeline for Assignment 10. GitHub runs this file by itself.
+#
+# This starter has ONE stage: the smoke tests, on every push. Read it line by
+# line in Practice 12, make it green, then add the other stages yourself
+# (README.txt, "WHAT YOU BUILD").
+#
+# THE RULE: every test runs against the app inside the runner: the pages in
+# app/, and (Lab 7) a server on 127.0.0.1. Never a site you do not own.
+
+name: CI
+
+on:
+  push:                    # every push, to any branch
+  pull_request:            # every pull request into main
+    branches: [main]
+  workflow_dispatch:       # a "Run workflow" button on the Actions page
+
+permissions:
+  contents: read           # the pipeline only reads the code
+
+jobs:
+  smoke:
+    name: Smoke tests
+    runs-on: ubuntu-24.04  # a fresh Ubuntu computer for every run, deleted afterwards
+    timeout-minutes: 10    # a stuck browser is stopped after 10 minutes, not 6 hours
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7
+
+      - name: Install Java 17, and keep Maven's downloads between runs
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Read which version of the app this branch ships (release.txt)
+        run: |
+          RELEASE=$(tr -cd 'A-Za-z0-9._-' < release.txt)
+          if [ ! -f "app/$RELEASE/todo.html" ]; then
+            echo "::error::release.txt says '$RELEASE', but there is no app/$RELEASE/todo.html"
+            exit 1
+          fi
+          echo "RELEASE=$RELEASE" >> "$GITHUB_ENV"
+
+      - name: Smoke tests on the release, with no browser window
+        working-directory: regression-tests
+        run: mvn -B -ntp test -Dapp="$RELEASE" -Dheadless=true -Dgroups=smoke
+
+      - name: Put the results on the run page
+        if: always()
+        run: python3 ci/test-summary.py regression-tests/logs
+
+      - name: Keep the logs and screenshots for 14 days
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: smoke-logs
+          path: |
+            regression-tests/logs/
+            regression-tests/screenshots/
+          retention-days: 14
